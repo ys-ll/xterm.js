@@ -27,7 +27,7 @@ export class CharSizeService extends Disposable implements ICharSizeService {
   ) {
     super();
     try {
-      this._measureStrategy = this._register(new TextMetricsMeasureStrategy(this._optionsService));
+      this._measureStrategy = this._register(new TextMetricsMeasureStrategy(document, this._optionsService));
     } catch {
       this._measureStrategy = this._register(new DomMeasureStrategy(document, parentElement, this._optionsService));
     }
@@ -102,16 +102,23 @@ class DomMeasureStrategy extends BaseMeasureStategy {
 }
 
 class TextMetricsMeasureStrategy extends BaseMeasureStategy {
-  private _canvas: OffscreenCanvas;
-  private _ctx: OffscreenCanvasRenderingContext2D;
+  private _ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
   constructor(
+    document: Document,
     private _optionsService: IOptionsService
   ) {
     super();
-    // This will throw if any required API is not supported
-    this._canvas = new OffscreenCanvas(100, 100);
-    this._ctx = this._canvas.getContext('2d')!;
+    // Prefer OffscreenCanvas, but fall back to a detached canvas element since some WebKit builds
+    // lack OffscreenCanvas while still supporting canvas text metrics.
+    const canvas = typeof OffscreenCanvas !== 'undefined'
+      ? new OffscreenCanvas(100, 100)
+      : document.createElement('canvas');
+    const ctx = canvas.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+    if (!ctx) {
+      throw new Error('Canvas 2d context not supported');
+    }
+    this._ctx = ctx;
     const a = this._ctx.measureText('W');
     if (!('width' in a && 'fontBoundingBoxAscent' in a && 'fontBoundingBoxDescent' in a)) {
       throw new Error('Required font metrics not supported');
@@ -121,7 +128,17 @@ class TextMetricsMeasureStrategy extends BaseMeasureStategy {
   public measure(): Readonly<IMeasureResult> {
     this._ctx.font = `${this._optionsService.rawOptions.fontSize}px ${this._optionsService.rawOptions.fontFamily}`;
     const metrics = this._ctx.measureText('W');
-    this._validateAndSet(metrics.width, metrics.fontBoundingBoxAscent + metrics.fontBoundingBoxDescent);
+    const ascent = metrics.fontBoundingBoxAscent;
+    const descent = metrics.fontBoundingBoxDescent;
+    // Some fonts (e.g. DejaVu Sans Mono) draw the underscore below the font's descent box.
+    // Because the cell vertically centers the font box using CSS half-leading, derive the
+    // minimum cell height that keeps the underscore's ink inside the cell plus a pixel of slack.
+    const underscore = this._ctx.measureText('_');
+    const underscoreDescent = typeof underscore.actualBoundingBoxDescent === 'number' && isFinite(underscore.actualBoundingBoxDescent)
+      ? Math.max(0, underscore.actualBoundingBoxDescent)
+      : 0;
+    const height = Math.max(ascent + descent, ascent - descent + 2 * underscoreDescent + 1);
+    this._validateAndSet(metrics.width, height);
     return this._result;
   }
 }
