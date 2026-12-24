@@ -20,6 +20,7 @@ function testEvaluateKeyboardEvent(partialEvent: {
   applicationCursorMode?: boolean;
   isMac?: boolean;
   macOptionIsMeta?: boolean;
+  modifyOtherKeys?: number;
 } = {}): IKeyboardResult {
   const event: IKeyboardEvent = {
     altKey: partialEvent.altKey || false,
@@ -34,9 +35,10 @@ function testEvaluateKeyboardEvent(partialEvent: {
   const options = {
     applicationCursorMode: partialOptions.applicationCursorMode || false,
     isMac: partialOptions.isMac || false,
-    macOptionIsMeta: partialOptions.macOptionIsMeta || false
+    macOptionIsMeta: partialOptions.macOptionIsMeta || false,
+    modifyOtherKeys: partialOptions.modifyOtherKeys || 0
   };
-  return evaluateKeyboardEvent(event, options.applicationCursorMode, options.isMac, options.macOptionIsMeta);
+  return evaluateKeyboardEvent(event, options.applicationCursorMode, options.isMac, options.macOptionIsMeta, options.modifyOtherKeys);
 }
 
 describe('Keyboard', () => {
@@ -351,6 +353,33 @@ describe('Keyboard', () => {
 
     it('should return proper sequence for ctrl+@', () => {
       assert.equal(testEvaluateKeyboardEvent({ ctrlKey: true, shiftKey: true, keyCode: 50, key: '@' }).key, '\x00');
+    });
+
+    describe('modifyOtherKeys', () => {
+      it('should encode modified Enter as CSI 27 ; mod ; 13 ~', () => {
+        assert.equal(testEvaluateKeyboardEvent({ shiftKey: true, keyCode: 13 }, { modifyOtherKeys: 1 }).key, '\x1b[27;2;13~');
+        assert.equal(testEvaluateKeyboardEvent({ altKey: true, keyCode: 13 }, { modifyOtherKeys: 1 }).key, '\x1b[27;3;13~');
+        assert.equal(testEvaluateKeyboardEvent({ ctrlKey: true, keyCode: 13 }, { modifyOtherKeys: 1 }).key, '\x1b[27;5;13~');
+        assert.equal(testEvaluateKeyboardEvent({ ctrlKey: true, shiftKey: true, keyCode: 13 }, { modifyOtherKeys: 1 }).key, '\x1b[27;6;13~');
+        assert.equal(testEvaluateKeyboardEvent({ ctrlKey: true, shiftKey: true, keyCode: 13 }, { modifyOtherKeys: 2 }).key, '\x1b[27;6;13~');
+      });
+
+      it('should keep plain Enter unchanged', () => {
+        assert.equal(testEvaluateKeyboardEvent({ keyCode: 13 }, { modifyOtherKeys: 1 }).key, '\r');
+      });
+
+      it('should encode Tab with non-shift modifiers as CSI 27 ; mod ; 9 ~', () => {
+        assert.equal(testEvaluateKeyboardEvent({ ctrlKey: true, keyCode: 9 }, { modifyOtherKeys: 1 }).key, '\x1b[27;5;9~');
+        assert.equal(testEvaluateKeyboardEvent({ altKey: true, keyCode: 9 }, { modifyOtherKeys: 1 }).key, '\x1b[27;3;9~');
+        assert.equal(testEvaluateKeyboardEvent({ shiftKey: true, keyCode: 9 }, { modifyOtherKeys: 1 }).key, '\x1b[Z');
+        assert.equal(testEvaluateKeyboardEvent({ keyCode: 9 }, { modifyOtherKeys: 1 }).key, '\t');
+      });
+
+      it('should not affect keys when disabled', () => {
+        assert.equal(testEvaluateKeyboardEvent({ shiftKey: true, keyCode: 13 }, { modifyOtherKeys: 0 }).key, '\r');
+        assert.equal(testEvaluateKeyboardEvent({ ctrlKey: true, keyCode: 9 }, { modifyOtherKeys: 0 }).key, '\t');
+        assert.equal(testEvaluateKeyboardEvent({ altKey: true, keyCode: 13 }, { modifyOtherKeys: 0 }).key, '\x1b\r');
+      });
     });
 
   });

@@ -253,6 +253,7 @@ export class InputHandler extends Disposable implements IInputHandler {
     this._parser.registerCsiHandler({ final: 'l' }, params => this.resetMode(params));
     this._parser.registerCsiHandler({ prefix: '?', final: 'l' }, params => this.resetModePrivate(params));
     this._parser.registerCsiHandler({ final: 'm' }, params => this.charAttributes(params));
+    this._parser.registerCsiHandler({ prefix: '>', final: 'm' }, params => this.setKeyModifierOptions(params));
     this._parser.registerCsiHandler({ final: 'n' }, params => this.deviceStatus(params));
     this._parser.registerCsiHandler({ prefix: '?', final: 'n' }, params => this.deviceStatusPrivate(params));
     this._parser.registerCsiHandler({ intermediates: '!', final: 'p' }, params => this.softReset(params));
@@ -1756,6 +1757,29 @@ export class InputHandler extends Disposable implements IInputHandler {
           this._optionsService.options.convertEol = true;
           break;
       }
+    }
+    return true;
+  }
+
+  /**
+   * Set/reset key modifier options (XTMODKEYS), xterm.
+   * Only the modifyOtherKeys resource (Pp = 4) is supported. When enabled,
+   * modified Enter and Tab keys are sent as CSI 27 ; mod ; key ~ sequences
+   * (e.g. shift+enter -> ESC [ 27 ; 2 ; 13 ~).
+   *
+   * @vt: #Y CSI XTMODKEYS "XTMODKEYS" "CSI > Pp ; Pv m" "Set or reset key modifier options."
+   */
+  public setKeyModifierOptions(params: IParams): boolean {
+    if (params.length === 0) {
+      this._coreService.modifyOtherKeys = 0;
+      return true;
+    }
+    for (let i = 0; i < params.length; i += 2) {
+      if (params.params[i] !== 4) {
+        continue;
+      }
+      // An omitted Pv resets modifyOtherKeys to its initial value (0).
+      this._coreService.modifyOtherKeys = i + 1 < params.length ? params.params[i + 1] : 0;
     }
     return true;
   }

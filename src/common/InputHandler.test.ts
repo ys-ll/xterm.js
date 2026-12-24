@@ -248,6 +248,35 @@ describe('InputHandler', () => {
       assert.equal(coreService.decPrivateModes.bracketedPasteMode, false);
     });
   });
+  describe('setKeyModifierOptions (XTMODKEYS)', () => {
+    it('should set and reset modifyOtherKeys', async () => {
+      assert.equal(coreService.modifyOtherKeys, 0);
+      await inputHandler.parseP('\x1b[>4;1m');
+      assert.equal(coreService.modifyOtherKeys, 1);
+      await inputHandler.parseP('\x1b[>4;2m');
+      assert.equal(coreService.modifyOtherKeys, 2);
+      await inputHandler.parseP('\x1b[>4;0m');
+      assert.equal(coreService.modifyOtherKeys, 0);
+      await inputHandler.parseP('\x1b[>4;1m');
+      assert.equal(coreService.modifyOtherKeys, 1);
+      // Omitted Pv resets the resource to its initial value
+      await inputHandler.parseP('\x1b[>4m');
+      assert.equal(coreService.modifyOtherKeys, 0);
+    });
+    it('should ignore other XTMODKEYS resources', async () => {
+      await inputHandler.parseP('\x1b[>3;1m');
+      assert.equal(coreService.modifyOtherKeys, 0);
+      await inputHandler.parseP('\x1b[>4;1m');
+      await inputHandler.parseP('\x1b[>3;0m');
+      assert.equal(coreService.modifyOtherKeys, 1);
+    });
+    it('should reset modifyOtherKeys on terminal reset', async () => {
+      await inputHandler.parseP('\x1b[>4;1m');
+      assert.equal(coreService.modifyOtherKeys, 1);
+      coreService.reset();
+      assert.equal(coreService.modifyOtherKeys, 0);
+    });
+  });
   describe('regression tests', function (): void {
     function termContent(bufferService: IBufferService, trim: boolean): string[] {
       const result = [];

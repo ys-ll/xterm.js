@@ -85,6 +85,10 @@ export interface ICoreService {
 
   readonly modes: IModes;
   readonly decPrivateModes: IDecPrivateModes;
+  /**
+   * xterm modifyOtherKeys level (XTMODKEYS resource 4), 0 when disabled.
+   */
+  modifyOtherKeys: number;
 
   readonly onData: Event<string>;
   readonly onUserInput: Event<void>;

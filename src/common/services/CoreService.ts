@@ -33,6 +33,10 @@ export class CoreService extends Disposable implements ICoreService {
   public isCursorHidden: boolean = false;
   public modes: IModes;
   public decPrivateModes: IDecPrivateModes;
+  /**
+   * xterm modifyOtherKeys level (XTMODKEYS resource 4), 0 when disabled.
+   */
+  public modifyOtherKeys: number = 0;
 
   private readonly _onData = this._register(new Emitter<string>());
   public readonly onData = this._onData.event;
@@ -56,6 +60,7 @@ export class CoreService extends Disposable implements ICoreService {
   public reset(): void {
     this.modes = clone(DEFAULT_MODES);
     this.decPrivateModes = clone(DEFAULT_DEC_PRIVATE_MODES);
+    this.modifyOtherKeys = 0;
   }
 
   public triggerDataEvent(data: string, wasUserInput: boolean = false): void {
