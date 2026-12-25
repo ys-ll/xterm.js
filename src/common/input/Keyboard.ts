@@ -91,13 +91,6 @@ export function evaluateKeyboardEvent(
       break;
     case 9:
       // tab
-      // modifyOtherKeys level 1 encodes Tab with non-shift modifiers as
-      // CSI 27;mod;9~ (shift+tab keeps its standard CSI Z encoding).
-      if (modifyOtherKeys >= 1 && (modifiers & ~1)) {
-        result.key = C0.ESC + '[27;' + (modifiers + 1) + ';9~';
-        result.cancel = true;
-        break;
-      }
       if (ev.shiftKey) {
         result.key = C0.ESC + '[Z';
         break;
@@ -107,10 +100,11 @@ export function evaluateKeyboardEvent(
       break;
     case 13:
       // return/enter
-      // modifyOtherKeys encodes modified Enter as CSI 27;mod;13~ so that
-      // applications can distinguish shift/ctrl/alt+enter from plain enter.
-      if (modifyOtherKeys >= 1 && modifiers) {
-        result.key = C0.ESC + '[27;' + (modifiers + 1) + ';13~';
+      // When modifyOtherKeys is enabled, shift+enter is encoded as
+      // CSI 27;2;13~ so applications can tell it apart from plain enter.
+      // Other modifier combinations keep their legacy encodings.
+      if (modifyOtherKeys >= 1 && modifiers === 1) {
+        result.key = C0.ESC + '[27;2;13~';
         result.cancel = true;
         break;
       }

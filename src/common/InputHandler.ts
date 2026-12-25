@@ -1764,8 +1764,7 @@ export class InputHandler extends Disposable implements IInputHandler {
   /**
    * Set/reset key modifier options (XTMODKEYS), xterm.
    * Only the modifyOtherKeys resource (Pp = 4) is supported. When enabled,
-   * modified Enter and Tab keys are sent as CSI 27 ; mod ; key ~ sequences
-   * (e.g. shift+enter -> ESC [ 27 ; 2 ; 13 ~).
+   * shift+enter is sent as CSI 27 ; 2 ; 13 ~.
    *
    * @vt: #Y CSI XTMODKEYS "XTMODKEYS" "CSI > Pp ; Pv m" "Set or reset key modifier options."
    */
